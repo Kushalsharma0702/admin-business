@@ -28,6 +28,13 @@ const ADMIN_STATUSES = [
 const router = express.Router();
 router.use(requireAuth("admin"));
 
+// A client's submit sets status='complete', and every upload route refuses a
+// complete task. Asking for more data therefore has to hand the task back.
+// A task the admin has closed stays as it is.
+const needsReopenForClient = (task) => task.status === "complete" && !task.closed_at;
+const logReopenedForClient = (taskId, adminId) =>
+  logActivity(taskId, "task_reopened_for_client", adminId, "Reopened for the client to upload the missing data");
+
 // Assignee resolution: "" / null clears it, a uuid must belong to an active
 // admin. Sentinel rather than a throw so the callers can return a clean 400.
 const INVALID_ASSIGNEE = Symbol("invalid-assignee");
@@ -549,6 +556,10 @@ router.patch("/tasks/:taskId", async (req, res) => {
     const progress = clientProgressForAdminStatus(existing.task_type, b.adminStatus);
     if (progress) { sets.push(`client_progress=$${i++}`); vals.push(progress); }
   }
+  // Only on the change INTO this status: re-saving it must not undo a resubmission.
+  const reopenForClient = b.adminStatus === "Partial Data received"
+    && existing.admin_status !== b.adminStatus && !("status" in b) && needsReopenForClient(existing);
+  if (reopenForClient) sets.push("status='pending'", "completed_at=NULL");
   if ("assignedTo" in b) {
     const assignedTo = await resolveAssignee(b.assignedTo);
     if (assignedTo === INVALID_ASSIGNEE) return res.status(400).json(fail("assignedTo is not an active admin"));
@@ -586,6 +597,8 @@ router.patch("/tasks/:taskId", async (req, res) => {
     `UPDATE tasks SET ${sets.join(",")} WHERE id=$${i} RETURNING *`,
     vals
   );
+
+  if (reopenForClient) await logReopenedForClient(updated.id, req.user.sub);
 
   // Human-readable diff for the "All activity" feed — only the fields a
   // reader would care about, not raw config/metadata JSON.
@@ -782,9 +795,14 @@ router.post("/tasks/:taskId/missing-data-request", async (req, res) => {
   // so the chasers pick up the new wording without a second manual step.
   const { rows: [updated] } = await db.query(
     `UPDATE tasks SET metadata=COALESCE(metadata,'{}'::jsonb) || jsonb_build_object('missingDataRequest', $1::jsonb),
-       admin_status='Partial Data received', client_progress=COALESCE($3, client_progress), updated_at=NOW() WHERE id=$2 RETURNING *`,
-    [JSON.stringify(missingDataRequest), task.id, clientProgressForAdminStatus(task.task_type, "Partial Data received")]
+       admin_status='Partial Data received', client_progress=COALESCE($3, client_progress), updated_at=NOW(),
+       status=CASE WHEN $4 THEN 'pending' ELSE status END,
+       completed_at=CASE WHEN $4 THEN NULL ELSE completed_at END
+     WHERE id=$2 RETURNING *`,
+    [JSON.stringify(missingDataRequest), task.id, clientProgressForAdminStatus(task.task_type, "Partial Data received"),
+     needsReopenForClient(task)]
   );
+  if (needsReopenForClient(task)) await logReopenedForClient(task.id, req.user.sub);
 
   await logActivity(task.id, "missing_data_requested", req.user.sub,
     [period && `period ${period}`, outstandingKeys.length && `${outstandingKeys.length} document(s)`, note && "note added"]
@@ -954,19 +972,21 @@ router.get("/task-documents/:documentId/download", async (req, res) => {
   }
 });
 
-// GET /api/admin/tasks/:taskId/documents/archive
-// Every uploaded file for the task as one .zip. Streams the bytes back
+// GET /api/admin/tasks/:taskId/documents/archive[?category=<request key>]
+// Every uploaded file for the task (or for one requested document) as one .zip. Streams the bytes back
 // directly rather than a JSON envelope — the browser saves it as a file.
 router.get("/tasks/:taskId/documents/archive", async (req, res) => {
+  const category = req.query.category ? String(req.query.category) : null;
   const { rows: [task] } = await db.query("SELECT id, title FROM tasks WHERE id=$1", [req.params.taskId]);
   if (!task) return res.status(404).json(fail("Task not found"));
 
   const { rows: docs } = await db.query(
     `SELECT category, slot_index, file_name, original_filename, file_size, s3_key, uploaded_at
-     FROM task_documents WHERE task_id=$1 AND s3_key IS NOT NULL ORDER BY category, slot_index`,
-    [task.id]
+     FROM task_documents WHERE task_id=$1 AND s3_key IS NOT NULL
+       AND ($2::text IS NULL OR category=$2) ORDER BY category, slot_index`,
+    [task.id, category]
   );
-  if (!docs.length) return res.status(404).json(fail("This task has no uploaded documents yet"));
+  if (!docs.length) return res.status(404).json(fail(category ? "Nothing has been uploaded for this document yet" : "This task has no uploaded documents yet"));
   if (docs.reduce((n, d) => n + Number(d.file_size || 0), 0) > 3.8 * 1024 ** 3) {
     return res.status(413).json(fail("The uploads total more than ~3.8 GB, which is too large for one zip — download the files individually"));
   }
@@ -990,7 +1010,8 @@ router.get("/tasks/:taskId/documents/archive", async (req, res) => {
 
   const safeTitle = String(task.title || "task").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 60);
   res.setHeader("Content-Type", "application/zip");
-  res.setHeader("Content-Disposition", `attachment; filename="${safeTitle}_documents.zip"`);
+  const part = category ? category.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 40) : "documents";
+  res.setHeader("Content-Disposition", `attachment; filename="${safeTitle}_${part}.zip"`);
   // Streamed one file at a time (no Content-Length): memory stays at one file
   // however many the client uploaded.
   try {

@@ -842,8 +842,9 @@ export const taskDocsApi = {
    * The archive route needs the Authorization header, which a plain
    * window.open can't send — fetch it as a blob and save that instead.
    */
-  downloadArchive: async (taskId: string, suggestedName: string) => {
-    const res = await fetch(taskDocsApi.archiveUrl(taskId), {
+  downloadArchive: async (taskId: string, suggestedName: string, category?: string) => {
+    const query = category ? `?category=${encodeURIComponent(category)}` : "";
+    const res = await fetch(taskDocsApi.archiveUrl(taskId) + query, {
       headers: { Authorization: `Bearer ${getToken()}` },
     });
     if (!res.ok) {
@@ -883,6 +884,8 @@ export type OnboardingField = {
   fields?: OnboardingField[];
   /** Shown only when another field in the same section/tab has this value — e.g. hst_quarter_option only when hst_period is "Quarterly". */
   dependsOn?: { field: string; value: string };
+  /** Exactly this many digits (SIN 9, phone 10). */
+  digits?: number;
   /** type "date": the picker blocks past dates (the server enforces it on change). */
   futureOnly?: boolean;
   /** Shown (and saved by the server) when nothing has been chosen yet. */

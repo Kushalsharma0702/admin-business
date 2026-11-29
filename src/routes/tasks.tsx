@@ -252,7 +252,7 @@ function TasksPage() {
             <tbody>
               {filtered.map((t) => (
                 <tr key={t.id}
-                  onClick={() => navigate({ to: "/clients/$clientId/$tab", params: { clientId: t.clientId, tab: "tasks" } })}
+                  onClick={() => navigate({ to: "/clients/$clientId/$tab", params: { clientId: t.clientId, tab: "tasks" }, hash: t.id })}
                   className="border-b border-border last:border-0 hover:bg-muted/40 cursor-pointer">
                   <td className="px-4 py-2.5"><AdminStatusBadge status={t.adminStatus} /></td>
                   <td className="px-4 py-2.5 font-medium max-w-[220px] truncate">{t.title}</td>

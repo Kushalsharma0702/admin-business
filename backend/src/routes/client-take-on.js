@@ -131,7 +131,8 @@ const CLIENT_TAKE_ON_SCHEMA = {
         },
         { key: "business_details", label: "More Details About Business", type: "textarea" },
         { key: "specific_notes", label: "Specific Details Regarding Client/Business for Accounting", type: "textarea" },
-        { key: "support_staff", label: "Support Staff Handling Client", type: "text" },
+        // Options are the active admins, filled in per request (see schemaForClient).
+        { key: "support_staff", label: "Support Staff Handling Client", type: "select", options: [] },
       ],
     },
     {
@@ -172,12 +173,12 @@ const CLIENT_TAKE_ON_SCHEMA = {
       fields: [
         { key: "main_contact_name", label: "Main Contact Name", type: "text", required: true },
         { key: "main_contact_email", label: "Main Contact Email", type: "text", required: true },
-        { key: "main_contact_phone", label: "Main Contact Telephone/Mobile No.", type: "text", required: true },
-        { key: "main_contact_sin", label: "Main Contact SIN No.", type: "text" },
+        { key: "main_contact_phone", label: "Main Contact Telephone/Mobile No.", type: "text", digits: 10, required: true },
+        { key: "main_contact_sin", label: "Main Contact SIN No.", type: "text", digits: 9 },
         { key: "sec_contact_name", label: "Secondary Contact Name", type: "text" },
         { key: "sec_contact_email", label: "Secondary Contact Email", type: "text" },
-        { key: "sec_contact_phone", label: "Secondary Contact Telephone/Mobile No.", type: "text" },
-        { key: "sec_contact_sin", label: "Secondary Contact SIN No.", type: "text" },
+        { key: "sec_contact_phone", label: "Secondary Contact Telephone/Mobile No.", type: "text", digits: 10 },
+        { key: "sec_contact_sin", label: "Secondary Contact SIN No.", type: "text", digits: 9 },
       ],
     },
     {
@@ -311,6 +312,35 @@ const VALID_KEYS = new Set(
   CLIENT_TAKE_ON_SCHEMA.sections.flatMap((s) => s.fields.map((f) => f.key))
 );
 
+// Fields with `digits` take exactly that many digits.
+const DIGIT_FIELDS = CLIENT_TAKE_ON_SCHEMA.sections.flatMap((s) => s.fields).filter((f) => f.digits);
+
+// Only values that changed are checked, so records saved before this rule can still be saved.
+function digitError(answers, previous) {
+  for (const f of DIGIT_FIELDS) {
+    const value = String(answers[f.key] ?? "").trim();
+    if (!value || value === String(previous?.[f.key] ?? "").trim()) continue;
+    if (!new RegExp(`^\\d{${f.digits}}$`).test(value)) return `${f.label} must be exactly ${f.digits} digits`;
+  }
+  return null;
+}
+
+// The schema with the admin roster as Support Staff options. A name saved before this
+// was a drop-down stays selectable, so it is not silently blanked.
+async function schemaForClient(answers) {
+  const { rows } = await db.query(
+    "SELECT name FROM users WHERE role IN ('admin','superadmin') AND is_active = TRUE ORDER BY name");
+  const names = rows.map((r) => r.name).filter(Boolean);
+  const saved = String(answers?.support_staff || "").trim();
+  if (saved && !names.includes(saved)) names.push(saved);
+  return {
+    ...CLIENT_TAKE_ON_SCHEMA,
+    sections: CLIENT_TAKE_ON_SCHEMA.sections.map((s) => ({
+      ...s, fields: s.fields.map((f) => (f.key === "support_staff" ? { ...f, options: names } : f)),
+    })),
+  };
+}
+
 function sanitizeAnswers(answers) {
   if (!answers || typeof answers !== "object") return {};
   const out = {};
@@ -350,7 +380,7 @@ adminRouter.get("/clients/:clientId/client-take-on", async (req, res) => {
   const submission = await getSubmission(client.id);
   return res.json(ok({
     clientId: client.id,
-    schema: CLIENT_TAKE_ON_SCHEMA,
+    schema: await schemaForClient(submission?.answers),
     submission: serializeSubmission(submission),
   }, "Client take-on fetched"));
 });
@@ -371,6 +401,9 @@ adminRouter.put("/clients/:clientId/client-take-on", async (req, res) => {
   const previous = await getSubmission(client.id);
   const wasSubmitted = previous?.status === "submitted";
   const status = submit || wasSubmitted ? "submitted" : "draft";
+
+  const badDigits = digitError(answers, previous?.answers);
+  if (badDigits) return res.status(400).json(fail(badDigits));
 
   // First Bookkeeping Date must not be in the past. Only checked when the value
   // actually changes, so re-saving other fields for a client whose first date

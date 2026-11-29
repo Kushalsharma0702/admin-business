@@ -10,7 +10,7 @@ const env = require("../config/env");
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-const ACCEPTED_TYPES = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "docx", "csv"];
+const ACCEPTED_TYPES = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "docx", "csv", "zip"];
 
 function validateFields(fields) {
   if (!Array.isArray(fields)) return "fields must be an array";

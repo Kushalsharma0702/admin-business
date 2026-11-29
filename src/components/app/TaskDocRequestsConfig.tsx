@@ -17,7 +17,7 @@ import { Card } from "@/components/ui/card";
 import { Plus, Trash2, ChevronDown, ChevronUp, FileText, Download, Paperclip } from "lucide-react";
 import type { TaskDocRequest, TaskDocRequirement } from "@/lib/api";
 
-const FILE_TYPE_OPTIONS = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "docx", "csv"];
+const FILE_TYPE_OPTIONS = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "docx", "csv", "zip"];
 
 // Every request accepts all file types and any number of files (the backend
 // caps a request at MAX_FILES slots); the client's uploads come back as a zip.
@@ -55,7 +55,7 @@ export function toRequestDraft(r: Partial<TaskDocRequest>, idx: number): Request
 }
 
 export function TaskDocRequestsConfig({
-  value, onChange, requirements, onDownload, onDownloadAll, downloadingAll,
+  value, onChange, requirements, onDownload, onDownloadAll, downloadingAll, onDownloadZip,
 }: {
   value: RequestDraft[];
   onChange: (v: RequestDraft[]) => void;
@@ -64,6 +64,8 @@ export function TaskDocRequestsConfig({
   onDownload?: (documentId: string) => void;
   onDownloadAll?: () => void;
   downloadingAll?: boolean;
+  /** One zip of everything uploaded for a single requested document. */
+  onDownloadZip?: (key: string, name: string) => void;
 }) {
   // Keyed by list position, like GeneralDocsConfig: rows live in the parent's
   // state and are rebuilt every render, so position is the only identity that
@@ -175,6 +177,12 @@ export function TaskDocRequestsConfig({
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
+                  {onDownloadZip && f.key && uploads.length > 0 && (
+                    <Button type="button" size="sm" variant="outline" className="h-7 text-xs"
+                      onClick={() => onDownloadZip(f.key as string, f.name || (f.key as string))}>
+                      <Download className="h-3.5 w-3.5 mr-1" />ZIP
+                    </Button>
+                  )}
                   <Button type="button" size="icon" variant="ghost" className="h-7 w-7"
                     onClick={() => setExpanded((e) => ({ ...e, [idx]: !e[idx] }))}>
                     {expanded[idx] ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}

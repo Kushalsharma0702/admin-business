@@ -2,7 +2,7 @@
 const express = require("express");
 const multer = require("multer");
 const db = require("../db");
-const { fail, ok, paged, safeJson, isUuid } = require("../helpers");
+const { fail, ok, paged, safeJson, isUuid, taskTitle } = require("../helpers");
 const { requireAuth } = require("../middleware/auth");
 const { buildClientTaskDetails } = require("../task-details-service");
 const { enrichTaskWithConfig, mergeConfigUpdate } = require("../config-fields");
@@ -41,7 +41,7 @@ function formatClientTask(row) {
   return {
     id:              row.id,
     taskType:        row.task_type ?? null,
-    taskName:        row.title,
+    taskName:        taskTitle(row.title, row.task_type, row.metadata),
     clientProgress:  row.client_progress ?? null,
     dueDate:         row.due_date ?? null,
     openDate:        row.open_date ?? null,
@@ -323,7 +323,7 @@ router.post(
 
     const allowed = baseCheck.acceptedTypes?.length
       ? baseCheck.acceptedTypes
-      : ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "csv", "doc", "docx"];
+      : ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "csv", "doc", "docx", "zip"];
     for (const f of files) {
       const ext = f.originalname.split(".").pop()?.toLowerCase();
       if (!allowed.includes(ext)) {

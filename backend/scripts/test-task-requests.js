@@ -123,6 +123,66 @@ function readZip(buf) {
     const noItems = await api("POST", `/api/admin/tasks/${t.id}/missing-data-request`, A, { period: "p", note: "n" });
     check("a request without edited items still works (defaults to original names)", noItems.s === 200 && Array.isArray(noItems.j?.data?.missingDataRequest?.items) && noItems.j.data.missingDataRequest.items.length === 0);
 
+    // ── 3b. A submitted task is handed back to the client when more data is asked for ──
+    const up1 = async (slot) => { const fd = new FormData(); fd.append("file", new Blob([Buffer.from("%PDF-x" + slot)], { type: "application/pdf" }), `s${slot}.pdf`); fd.append("category", reqs[0].key); fd.append("slotIndex", String(slot)); return api("POST", `/v3/api/v1/tasks/${t.id}/documents/upload`, C, null, fd); };
+    const state = async () => (await db.query("SELECT status, completed_at, closed_at FROM tasks WHERE id=$1", [t.id])).rows[0];
+    const submit = () => api("POST", `/v3/api/v1/tasks/${t.id}/documents/submit`, C, { uploadedDocuments: { [reqs[0].key]: ["s1.pdf"] } });
+    const ask = () => api("POST", `/api/admin/tasks/${t.id}/missing-data-request`, A, { period: "p", note: "n" });
+
+    await up1(1);
+    await submit();
+    const blocked = await submit();
+    check("after submit the client cannot submit again (409)", (await state()).status === "complete" && blocked.s === 409, `${blocked.s}`);
+    await ask();
+    let st = await state();
+    const again = await up1(2);
+    check("missing-data request reopens the task and more files can be added", st.status === "pending" && !st.completed_at && (again.s === 200 || again.s === 201), `${st.status} ${again.s} ${again.buf}`);
+    check("client can submit again", (await submit()).s === 200 && (await state()).status === "complete");
+    await api("PATCH", `/api/admin/tasks/${t.id}`, A, { adminStatus: "Partial Data received", description: "unrelated edit" });
+    check("re-saving the same status does NOT undo the resubmission", (await state()).status === "complete");
+    await api("PATCH", `/api/admin/tasks/${t.id}`, A, { adminStatus: "Review" });
+    check("another status does not reopen", (await state()).status === "complete");
+    await api("PATCH", `/api/admin/tasks/${t.id}`, A, { adminStatus: "Partial Data received" });
+    st = await state();
+    check("changing the status to Partial Data received reopens", st.status === "pending" && !st.completed_at, st.status);
+    const logged = (await db.query("SELECT COUNT(*)::int AS c FROM task_activity_log WHERE task_id=$1 AND action='task_reopened_for_client'", [t.id])).rows[0].c;
+    check("each reopening is recorded in All activity", logged === 2, logged);
+    await submit();
+    await api("POST", `/api/admin/tasks/${t.id}/close`, A, {});
+    await ask();
+    check("a task the admin closed is not reopened", (await state()).status === "complete");
+    await api("POST", `/api/admin/tasks/${t.id}/reopen`, A, {});
+
+    // ── 3c. One zip per requested document; zip uploads; Take-On digit rules; title ──
+    const put = async (cat, name, slot) => { const fd = new FormData(); fd.append("file", new Blob([Buffer.from(name)]), name); fd.append("category", cat); fd.append("slotIndex", String(slot)); return api("POST", `/v3/api/v1/tasks/${t.id}/documents/upload`, C, null, fd); };
+    const zipUp = await put(reqs[1].key, "scans.zip", 1);
+    check("a .zip file can be uploaded", zipUp.s === 200 || zipUp.s === 201, `${zipUp.s} ${zipUp.buf}`);
+    const one = await api("GET", `/api/admin/tasks/${t.id}/documents/archive?category=${reqs[1].key}`, A);
+    const names = one.s === 200 ? readZip(one.buf).map((e) => e.name) : [];
+    check("per-document zip holds only that document's files", names.length === 1 && names[0].endsWith("scans.zip") && one.h.get("content-disposition").includes(reqs[1].key), `${one.s} ${names}`);
+    check("per-document zip with nothing uploaded is 404", (await api("GET", `/api/admin/tasks/${t.id}/documents/archive?category=nope`, A)).s === 404);
+
+    const takeOn = `/api/admin/clients/${client.id}/client-take-on`;
+    const schema = (await api("GET", takeOn, A)).j.data.schema.sections.flatMap((x) => x.fields);
+    const staff = schema.find((f) => f.key === "support_staff");
+    check("Support Staff is a drop-down of admins", staff.type === "select" && staff.options.length > 0, JSON.stringify(staff));
+    const save = (answers) => api("PUT", takeOn, A, { answers, submit: false });
+    check("8-digit SIN is rejected", (await save({ main_contact_sin: "12345678" })).s === 400);
+    check("11-digit phone is rejected", (await save({ sec_contact_phone: "14165551001" })).s === 400);
+    check("9-digit SIN and 10-digit phone save", (await save({ main_contact_sin: "123456789", main_contact_phone: "4165551001", support_staff: "Old Name" })).s === 200);
+    check("a previously saved free-text staff name stays selectable", (await api("GET", takeOn, A)).j.data.schema.sections.flatMap((x) => x.fields).find((f) => f.key === "support_staff").options.includes("Old Name"));
+    await db.query("UPDATE client_take_on_submissions SET answers = answers || '{\"main_contact_phone\":\"+1-416\"}'::jsonb WHERE client_id=$1", [client.id]);
+    check("an old unchanged value does not block saving", (await save({ main_contact_phone: "+1-416", main_contact_sin: "123456789" })).s === 200);
+
+    const { taskTitle } = require("../src/helpers");
+    check("bookkeeping title carries the period", taskTitle("Bookkeeping", "BOOKKEEPING", { bookkeepingPeriod: { start: "2026-11-01", end: "2026-11-30" } }) === "Bookkeeping - November 1, 2026 to November 30, 2026");
+    check("a typed title or a task without a period is left alone", taskTitle("My books", "BOOKKEEPING", { bookkeepingPeriod: { start: "2026-11-01", end: "2026-11-30" } }) === "My books" && taskTitle("Bookkeeping", "BOOKKEEPING", {}) === "Bookkeeping");
+    await api("PUT", takeOn, A, { answers: { bookkeeping: "Yes", bookkeeping_period: "Monthly", bookkeeping_first_date: "2099-01-01" }, submit: true });
+    await api("PUT", takeOn, A, { answers: { bookkeeping: "Yes", bookkeeping_period: "Monthly", bookkeeping_first_date: new Date(Date.now() + 86400000).toISOString().slice(0, 10) }, submit: true });
+    await sleep(800);
+    const titles = (await db.query("SELECT title FROM tasks WHERE client_id=$1 AND metadata->>'autoGenerated'='true' AND task_type='BOOKKEEPING'", [client.id])).rows.map((x) => x.title);
+    check("a generated task is stored with the period in its title", titles.length > 0 && titles.every((x) => /^Bookkeeping - \w+ \d+, \d{4} to \w+ \d+, \d{4}$/.test(x)), titles);
+
     // ── 4. General Documentation: download everything as one ZIP ─────────────────
     const up = async (field, name, body, slot = 1) => { const fd = new FormData(); fd.append("file", new Blob([Buffer.from(body)], { type: "application/pdf" }), name); fd.append("fieldKey", field); fd.append("slotIndex", String(slot)); return api("POST", "/v3/api/v1/general-docs/upload", C, null, fd); };
     check("archive with no uploads is 404 (not an empty zip)", (await api("GET", `/api/admin/clients/${client.id}/general-docs/archive`, A)).s === 404);

@@ -4,6 +4,7 @@
 // out so client-take-on.js can trigger the same generation automatically when
 // a client's bookkeeping/HST/T2 config is submitted, instead of only firing
 // from a separate manual admin action.
+const { taskTitle } = require("./helpers");
 const db = require("./db");
 const schedule = require("./schedule");
 const { getWorkflow } = require("./workflows");
@@ -78,7 +79,7 @@ async function generateTasksForClient(clientId, config, assignedById) {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
       [
         clientId, assignedById || null,
-        wf ? wf.displayName : p.taskType,
+        taskTitle(wf ? wf.displayName : p.taskType, p.taskType, metadata),
         p.taskType, "Data not received",
         JSON.stringify(metadata),
         JSON.stringify(config || {}),

@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, GripVertical, ChevronDown, ChevronUp } from "lucide-react";
 import type { GeneralDocField } from "@/lib/api";
 
-const FILE_TYPE_OPTIONS = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "docx", "csv"];
+const FILE_TYPE_OPTIONS = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "docx", "csv", "zip"];
 // Every field accepts all file types and any number of files (backend caps at
 // MAX_FILES slots); the client's uploads come back as a zip.
 const MAX_FILES = 50;

@@ -79,7 +79,7 @@ function normalizeDocumentRequirements(input, metadata = {}) {
 // which is what the Flutter app already consumes — a task configured either
 // way looks identical to the client.
 
-const REQUEST_FILE_TYPES = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "docx", "csv"];
+const REQUEST_FILE_TYPES = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "docx", "csv", "zip"];
 
 function slugifyRequestKey(value) {
   return String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");

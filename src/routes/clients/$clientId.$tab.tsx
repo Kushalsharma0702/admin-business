@@ -5,6 +5,8 @@ import { clientsApi, tasksApi, metaApi, generalDocsAdminApi, profilesAdminApi, o
 import { GeneralDocsConfig } from "@/components/app/GeneralDocsConfig";
 import { DueRuleField } from "@/components/app/DueRuleField";
 import { ChaserScheduleField } from "@/components/app/ChaserScheduleField";
+import { OnboardingDocuments } from "@/components/app/OnboardingDocuments";
+import { useTaskFilterSort } from "@/components/app/useTaskFilterSort";
 import { TaskDocRequestsConfig, toRequestDraft, type RequestDraft } from "@/components/app/TaskDocRequestsConfig";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -537,6 +539,7 @@ function Tasks({ clientId }: { clientId: string }) {
     });
   }, [closedData, closedPage]);
 
+  const table = useTaskFilterSort(active, (adminsRes?.data ?? []).map((a) => a.name).sort());
   const closedTotal = closedData?.pagination?.total_items ?? 0;
   const hasMoreClosed = closedAcc.length < closedTotal;
 
@@ -682,6 +685,16 @@ function Tasks({ clientId }: { clientId: string }) {
     setEditing(t);
   };
 
+  // The Tasks page and Dashboard link here with the task id in the hash.
+  useEffect(() => {
+    const wanted = window.location.hash.slice(1);
+    if (!wanted) return;
+    const task = [...(data?.data ?? []), ...closedAcc].find((t) => t.id === wanted);
+    if (!task) return;
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    startEdit(task);
+  }, [data, closedAcc]);
+
   const handleSaveEdit = async () => {
     if (!editing) return;
     if (!editForm.title.trim()) { toast.error("Task title is required"); return; }
@@ -759,6 +772,16 @@ function Tasks({ clientId }: { clientId: string }) {
       toast.error(err instanceof Error ? err.message : "Could not build the archive");
     } finally {
       setDownloadingZip(false);
+    }
+  };
+
+  const handleDownloadDocZip = async (key: string, name: string) => {
+    if (!editing) return;
+    try {
+      const safe = `${editing.title || "task"}_${name}`.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 90);
+      await taskDocsApi.downloadArchive(editing.id, `${safe}.zip`, key);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not build the archive");
     }
   };
 
@@ -929,7 +952,8 @@ function Tasks({ clientId }: { clientId: string }) {
 
       {/* ── Active tasks ── */}
       <Card className="p-0 overflow-hidden">
-        <div className="px-4 py-3 border-b border-border font-semibold text-sm">Active tasks ({active.length})</div>
+        <div className="px-4 py-3 border-b border-border font-semibold text-sm">Active tasks ({table.filtered ? `${table.rows.length} of ${active.length}` : active.length})</div>
+        {active.length > 0 && table.controls}
         {active.length === 0 ? (
           <div className="px-4 py-6 text-sm text-muted-foreground text-center">No active tasks</div>
         ) : (
@@ -937,26 +961,33 @@ function Tasks({ clientId }: { clientId: string }) {
           <table className="w-full text-sm">
             <thead className="text-xs uppercase text-muted-foreground bg-muted/40">
               <tr>
-                <th className="text-left px-4 py-2">Task</th>
-                <th className="text-left px-2 py-2">Type</th>
-                <th className="text-left px-2 py-2">Frequency</th>
-                <th className="text-left px-2 py-2">Assignee</th>
-                <th className="text-left px-2 py-2">Client Status</th>
-                <th className="text-left px-2 py-2">Admin Status</th>
-                <th className="text-left px-2 py-2">Period End</th>
-                <th className="text-left px-2 py-2">Due</th>
-                <th className="px-2 py-2" />
+                {table.header("title", "Task", "px-4")}
+                {table.header("taskType", "Type")}
+                {table.header("frequency", "Frequency")}
+                {table.header("assignee", "Processing Team")}
+                {table.header("support", "Support Team")}
+                {table.header("clientStatus", "Client Status")}
+                {table.header("adminStatus", "Admin Status")}
+                {table.header("periodEnd", "Period End")}
+                {table.header("dueDate", "Due")}
+                <th className="px-2 py-2 sticky right-0 bg-muted" />
               </tr>
             </thead>
             <tbody>
-              {active.map((t) => (
+              {table.rows.length === 0 && (
+                <tr><td colSpan={10} className="px-4 py-6 text-center text-muted-foreground">No tasks match these filters</td></tr>
+              )}
+              {table.rows.map((t) => (
                 <tr key={t.id} onClick={() => startEdit(t)}
                   className="border-b border-border last:border-0 hover:bg-muted/40 cursor-pointer">
-                  <td className="px-4 py-2.5 font-medium">{t.title}</td>
+                  <td className="px-4 py-2.5 font-medium min-w-[180px]">{t.title}</td>
                   <td className="px-2 py-2.5 text-muted-foreground text-xs">{t.taskType ?? "—"}</td>
                   <td className="px-2 py-2.5 text-muted-foreground text-xs">{taskFrequency(t)}</td>
                   <td className="px-2 py-2.5 text-xs">
                     {t.assignedToName ?? <span className="text-muted-foreground">Unassigned</span>}
+                  </td>
+                  <td className="px-2 py-2.5 text-xs">
+                    {t.supportAssignedToName ?? <span className="text-muted-foreground">Unassigned</span>}
                   </td>
                   <td className="px-2 py-2.5">
                     {t.status === "complete"
@@ -976,7 +1007,7 @@ function Tasks({ clientId }: { clientId: string }) {
                   </td>
                   <td className="px-2 py-2.5 text-muted-foreground text-xs whitespace-nowrap">{t.periodEnd ? fmtDate(t.periodEnd) : "—"}</td>
                   <td className="px-2 py-2.5 text-muted-foreground text-xs whitespace-nowrap">{t.dueDate ? fmtDate(t.dueDate) : "—"}</td>
-                  <td className="px-2 py-2.5" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-2 py-2.5 sticky right-0 bg-card border-l border-border" onClick={(e) => e.stopPropagation()}>
                     <div className="flex flex-col items-end gap-1 whitespace-nowrap">
                       <button onClick={() => startEdit(t)} className="text-xs text-primary hover:underline">Edit</button>
                       <button onClick={() => setClosingTask(t)} className="text-xs text-emerald-600 hover:underline inline-flex items-center gap-1">
@@ -1346,6 +1377,7 @@ function Tasks({ clientId }: { clientId: string }) {
                         onDownload={handleDownloadTaskDoc}
                         onDownloadAll={handleDownloadAllDocs}
                         downloadingAll={downloadingZip}
+                        onDownloadZip={handleDownloadDocZip}
                       />
                     </div>
 
@@ -1706,6 +1738,8 @@ function OnboardingTab({ clientId }: { clientId: string }) {
           </Card>
         ))
       )}
+
+      <OnboardingDocuments clientId={clientId} />
     </div>
   );
 }
@@ -1848,6 +1882,12 @@ function ClientTakeOnTab({ clientId }: { clientId: string }) {
           ))}
           <Button variant="outline" size="sm" onClick={() => addGroupItem(f.key)}>Add {f.itemLabel ?? "Item"}</Button>
         </div>
+      );
+    }
+    if (f.digits) {
+      return (
+        <Input inputMode="numeric" value={String(v ?? "")} placeholder={`${f.digits} digits`}
+          onChange={(e) => updateAnswer(f.key, e.target.value.replace(/\D/g, "").slice(0, f.digits))} />
       );
     }
     return <Input value={String(v ?? "")} onChange={(e) => updateAnswer(f.key, e.target.value)} />;

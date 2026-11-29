@@ -59,7 +59,7 @@ function formatTask(row) {
     closedByName:      row.closed_by_name ?? null,
     templateId:        row.template_id ?? null,
     templateVersionId: row.template_version_id ?? null,
-    title:             row.title,
+    title:             taskTitle(row.title, row.task_type, row.metadata),
     description:       row.description ?? null,
     instructions:      row.instructions ?? null,
     priority:          row.priority ?? "medium",
@@ -224,7 +224,21 @@ function isUuid(value) {
   return typeof value === "string" && UUID_RE.test(value);
 }
 
+// "Bookkeeping - November 1, 2026 to November 30, 2026". Only the default title is
+// extended; one an admin typed is left alone.
+function taskTitle(title, taskType, metadata) {
+  if (taskType !== "BOOKKEEPING" || title !== "Bookkeeping") return title;
+  let meta = metadata;
+  if (typeof meta === "string") { try { meta = JSON.parse(meta); } catch { return title; } }
+  const { start, end } = meta?.bookkeepingPeriod || {};
+  if (!start || !end) return title;
+  const long = (d) => new Date(`${String(d).slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US",
+    { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return `${title} - ${long(start)} to ${long(end)}`;
+}
+
 module.exports = {
+  taskTitle,
   ok, fail, paged,
   hashPassword, verifyPassword,
   generateInviteToken,
