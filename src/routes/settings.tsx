@@ -2,6 +2,7 @@ import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-r
 import { AppShell } from "@/components/app/AppShell";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/store/useAuthStore";
 
 export const Route = createFileRoute("/settings")({ component: SettingsLayout });
 
@@ -18,6 +19,7 @@ const sections = [
       { to: "/settings/exports", label: "Exports" },
       { to: "/settings/lists", label: "Lists" },
       { to: "/settings/vault", label: "Vault" },
+      { to: "/settings/document-list", label: "Document list", superAdminOnly: true },
     ],
   },
   {
@@ -36,6 +38,7 @@ const sections = [
 
 function SettingsLayout() {
   const path = useRouterState({ select: s => s.location.pathname });
+  const isSuperAdmin = useAuthStore((s) => s.user?.role === "superadmin");
   return (
     <AppShell>
       <Link to="/dashboard" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4">
@@ -47,7 +50,7 @@ function SettingsLayout() {
             <div key={s.heading}>
               <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider mb-2">{s.heading}</div>
               <div className="space-y-0.5">
-                {s.items.map(item => (
+                {s.items.filter(item => isSuperAdmin || !("superAdminOnly" in item)).map(item => (
                   <Link key={item.to} to={item.to} className={cn(
                     "block px-3 py-2 text-sm rounded-md",
                     path.startsWith(item.to) ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:text-foreground hover:bg-muted"

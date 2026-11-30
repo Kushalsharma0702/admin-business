@@ -1008,3 +1008,35 @@ export const clientFormsApi = {
   getSubmission: (id: string) =>
     request<{ success: boolean; data: import("./formTypes").TaskSubmission & { taskTitle?: string; templateVersion?: import("./formTypes").TemplateVersion } }>(`/v3/api/v1/submissions/${id}`),
 };
+
+// ─── Admin — General Documentation quick-add list (superadmin edits it in Settings) ──
+export type DocumentListItem = { key: string; name: string };
+
+export const documentListApi = {
+  get: () => request<{ success: boolean; data: DocumentListItem[] }>("/api/admin/document-list"),
+  save: (items: Partial<DocumentListItem>[]) =>
+    request<{ success: boolean; data: DocumentListItem[] }>("/api/admin/document-list", {
+      method: "PUT", body: JSON.stringify({ items }),
+    }),
+};
+
+// ─── Admin — documents staff attach to a client (Client Take-On) ─────────────
+export type ClientAttachment = {
+  id: string; name: string; fileName: string; fileSize: number;
+  uploadedAt: string; uploadedByName: string | null;
+};
+
+export const clientAttachmentsApi = {
+  list: (clientId: string) =>
+    request<{ success: boolean; data: ClientAttachment[] }>(`/api/admin/clients/${clientId}/attachments`),
+  upload: (clientId: string, name: string, file: File) => {
+    const form = new FormData();
+    form.append("name", name);
+    form.append("file", file);
+    return request<{ success: boolean; data: ClientAttachment }>(
+      `/api/admin/clients/${clientId}/attachments`, { method: "POST", body: form });
+  },
+  getDownloadUrl: (id: string) =>
+    request<{ success: boolean; data: { downloadUrl: string } }>(`/api/admin/client-attachments/${id}/download`),
+  remove: (id: string) => request<{ success: boolean }>(`/api/admin/client-attachments/${id}`, { method: "DELETE" }),
+};

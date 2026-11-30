@@ -194,6 +194,35 @@ function readZip(buf) {
       rows.every((q) => q.unlimited && q.slots.some((s) => !s.uploadedFile && s.slotIndex <= q.quantity)), JSON.stringify(rows.map((q) => [q.quantity, q.uploadedCount])));
     check("totals count one file per request as enough", buckets.summary.totalSlots === rows.reduce((n, q) => n + Math.max(1, q.uploadedCount), 0) && buckets.summary.complete === rows.every((q) => q.uploadedCount > 0), JSON.stringify(buckets.summary));
 
+    // ── 3e. Superadmin-editable document list; Client Take-On attachments ──────────
+    const SA = A;
+    const plain = await mkUser("zz-plain", "admin");
+    const PA = jwt.sign({ sub: plain.id, role: "admin" }, env.JWT_SECRET);
+    const first = (await api("GET", "/api/admin/document-list", A)).j.data;
+    check("any admin reads the list; it starts with the five company documents", first.length === 5 && first[0].key === "certificate_of_incorporation", JSON.stringify(first));
+    check("a normal admin reads but cannot change the list (403)", (await api("GET", "/api/admin/document-list", PA)).s === 200 && (await api("PUT", "/api/admin/document-list", PA, { items: [] })).s === 403);
+    check("a client cannot read it (403)", (await api("GET", "/api/admin/document-list", C)).s === 403);
+    const saved = await api("PUT", "/api/admin/document-list", SA, { items: [{ key: "franchise_agreement", name: "Franchise Agreement" }, { name: "  GST Letter " }, { name: "gst letter" }, { name: "" }] });
+    check("superadmin saves: renamed keeps its key, blanks and repeats dropped", saved.s === 200 && JSON.stringify(saved.j.data) === JSON.stringify([{ key: "franchise_agreement", name: "Franchise Agreement" }, { key: "gst_letter", name: "GST Letter" }]), `${saved.s} ${saved.buf}`);
+    check("the saved list is what admins then read", (await api("GET", "/api/admin/document-list", A)).j.data.length === 2);
+
+    const att = `/api/admin/clients/${client.id}/attachments`;
+    const form = (name, withFile = true) => { const fd = new FormData(); fd.append("name", name); if (withFile) fd.append("file", new Blob([Buffer.from("x")], { type: "application/pdf" }), "reg.pdf"); return fd; };
+    check("a document needs a name and a file (400)", (await api("POST", att, A, null, form(""))).s === 400 && (await api("POST", att, A, null, form("n", false))).s === 400);
+    const up2 = await api("POST", att, A, null, form("Registers"));
+    check("admin uploads a named document", up2.s === 201 && up2.j.data.name === "Registers" && up2.j.data.fileName === "reg.pdf", `${up2.s} ${up2.buf}`);
+    check("it is listed", (await api("GET", att, A)).j.data.length === 1);
+    check("the client cannot list or upload (403)", (await api("GET", att, C)).s === 403);
+    check("download gives a link", (await api("GET", `/api/admin/client-attachments/${up2.j.data.id}/download`, A)).j?.data?.downloadUrl?.startsWith("http"));
+    check("remove works and a bad id is 404", (await api("DELETE", `/api/admin/client-attachments/${up2.j.data.id}`, A)).s === 200 && (await api("DELETE", "/api/admin/client-attachments/nope", A)).s === 404);
+
+    const sections = (await api("GET", `/api/admin/clients/${client.id}/client-take-on`, A)).j.data.schema.sections.map((x) => x.key);
+    check("Client Take-On no longer has the incorporation checklist", !sections.includes("incorporation_docs"), sections);
+    await db.query("UPDATE client_take_on_submissions SET answers = answers || '{\"incorporation_documents\":[{\"document_name\":\"Registers\"}]}'::jsonb WHERE client_id=$1", [client.id]);
+    await api("PUT", `/api/admin/clients/${client.id}/client-take-on`, A, { answers: { client_name: "x" }, submit: false });
+    const kept = (await db.query("SELECT answers FROM client_take_on_submissions WHERE client_id=$1", [client.id])).rows[0].answers;
+    check("what was recorded in the old checklist is not lost on save", kept.incorporation_documents?.[0]?.document_name === "Registers", JSON.stringify(kept.incorporation_documents));
+
     // ── 4. General Documentation: download everything as one ZIP ─────────────────
     const up = async (field, name, body, slot = 1) => { const fd = new FormData(); fd.append("file", new Blob([Buffer.from(body)], { type: "application/pdf" }), name); fd.append("fieldKey", field); fd.append("slotIndex", String(slot)); return api("POST", "/v3/api/v1/general-docs/upload", C, null, fd); };
     check("archive with no uploads is 404 (not an empty zip)", (await api("GET", `/api/admin/clients/${client.id}/general-docs/archive`, A)).s === 404);

@@ -282,29 +282,6 @@ const CLIENT_TAKE_ON_SCHEMA = {
         { key: "pending_task_fees", label: "Specific Fees for Pending Task ($)", type: "number" },
       ],
     },
-    {
-      key: "incorporation_docs",
-      title: "Incorporation Documents (where applicable)",
-      fields: [
-        {
-          key: "incorporation_documents",
-          label: "Documents",
-          type: "group",
-          repeatable: true,
-          itemLabel: "Document",
-          minItems: 0,
-          fields: [
-            {
-              key: "document_name",
-              label: "Document Name",
-              type: "select",
-              options: ["Certificate of Registration", "Registers", "Shareholder Certificate", "Notice of Directors", "Business no. Certificate"],
-            },
-            { key: "remarks", label: "Additional Remarks", type: "textarea" },
-          ],
-        },
-      ],
-    },
   ],
 };
 
@@ -415,6 +392,12 @@ adminRouter.put("/clients/:clientId/client-take-on", async (req, res) => {
     ? String(previous.answers.bookkeeping_first_date).slice(0, 10) : null;
   if (newFirst && newFirst !== oldFirst && newFirst < new Date().toISOString().slice(0, 10)) {
     return res.status(400).json(fail("First Bookkeeping Date must be today or a future date"));
+  }
+
+  // The old "Incorporation Documents" checklist is no longer on the form (documents are
+  // uploaded as attachments now), but what was recorded there is kept.
+  if (previous?.answers?.incorporation_documents) {
+    answers.incorporation_documents = previous.answers.incorporation_documents;
   }
 
   // Store only a clean custom schedule; anything else means "default cadence".

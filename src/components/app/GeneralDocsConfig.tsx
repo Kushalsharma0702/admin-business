@@ -1,6 +1,8 @@
 // GeneralDocsConfig — admin UI for configuring a client's General Documentation
 // Used in: (1) Invite Dialog, (2) Client Detail "general-docs" tab
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { documentListApi, type DocumentListItem } from "@/lib/api";
 import { Button }  from "@/components/ui/button";
 import { Input }   from "@/components/ui/input";
 import { Label }   from "@/components/ui/label";
@@ -17,13 +19,6 @@ const FILE_TYPE_OPTIONS = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "d
 // MAX_FILES slots); the client's uploads come back as a zip.
 const MAX_FILES = 50;
 
-const SUGGESTED_FIELDS: Omit<GeneralDocField, "displayOrder">[] = [
-  { key: "certificate_of_incorporation",    name: "Certificate of Incorporation",          placeholder: "Upload certificate of incorporation",           required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
-  { key: "certificate_of_registration",     name: "Certificate of Registration",           placeholder: "Upload certificate of registration",            required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
-  { key: "shareholding_register",           name: "Shareholding Register",                 placeholder: "Upload shareholding register",                  required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
-  { key: "franchise_agreement",             name: "Franchise Purchase and Sell Agreement", placeholder: "Upload franchise purchase and sell agreement",   required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
-  { key: "prior_year_accounting_records",   name: "Previous Year Accounting Records",      placeholder: "Upload previous T2 returns & last year financial statements", required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
-];
 
 interface Props {
   value: { enabled: boolean; fields: Partial<GeneralDocField>[] };
@@ -46,6 +41,13 @@ function toFieldDraft(f: Partial<GeneralDocField>, idx: number): FieldDraft {
   };
 }
 
+// A quick-add entry from the list a superadmin keeps in Settings.
+const toSuggested = (s: DocumentListItem): Omit<GeneralDocField, "displayOrder"> => ({
+  key: s.key, name: s.name, placeholder: `Upload ${s.name.toLowerCase()}`,
+  required: true, maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "",
+});
+type Suggested = ReturnType<typeof toSuggested>;
+
 export function GeneralDocsConfig({ value, onChange, compact }: Props) {
   // Keyed by position in the field list. Fields live entirely in the parent's
   // state and are rebuilt on every render, so position is the only identity
@@ -54,6 +56,8 @@ export function GeneralDocsConfig({ value, onChange, compact }: Props) {
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
 
   const fields: FieldDraft[] = (value.fields || []).map(toFieldDraft);
+  const { data: listRes } = useQuery({ queryKey: ["document-list"], queryFn: () => documentListApi.get() });
+  const suggestions = (listRes?.data ?? []).map(toSuggested);
 
   function update(updatedFields: FieldDraft[]) {
     onChange({
@@ -76,7 +80,7 @@ export function GeneralDocsConfig({ value, onChange, compact }: Props) {
     update([...fields, draft]);
   }
 
-  function addSuggested(s: typeof SUGGESTED_FIELDS[number]) {
+  function addSuggested(s: Suggested) {
     const exists = fields.some((f) => f.key === s.key);
     if (exists) return;
     const draft: FieldDraft = { ...s, displayOrder: fields.length + 1 };
@@ -127,7 +131,7 @@ export function GeneralDocsConfig({ value, onChange, compact }: Props) {
           <div>
             <p className="text-xs font-medium text-muted-foreground mb-2">Quick add</p>
             <div className="flex flex-wrap gap-1.5">
-              {SUGGESTED_FIELDS.map((s) => (
+              {suggestions.map((s) => (
                 <button
                   key={s.key}
                   type="button"

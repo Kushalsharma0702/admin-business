@@ -38,6 +38,7 @@ import { Route as SettingsMileageRouteImport } from './routes/settings/mileage'
 import { Route as SettingsListsRouteImport } from './routes/settings/lists'
 import { Route as SettingsExtractionRouteImport } from './routes/settings/extraction'
 import { Route as SettingsExportsRouteImport } from './routes/settings/exports'
+import { Route as SettingsDocumentListRouteImport } from './routes/settings/document-list'
 import { Route as SettingsConnectionsRouteImport } from './routes/settings/connections'
 import { Route as SettingsBusinessProfileRouteImport } from './routes/settings/business-profile'
 import { Route as SettingsAutomationRouteImport } from './routes/settings/automation'
@@ -192,6 +193,11 @@ const SettingsExportsRoute = SettingsExportsRouteImport.update({
   path: '/exports',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsDocumentListRoute = SettingsDocumentListRouteImport.update({
+  id: '/document-list',
+  path: '/document-list',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsConnectionsRoute = SettingsConnectionsRouteImport.update({
   id: '/connections',
   path: '/connections',
@@ -255,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/settings/automation': typeof SettingsAutomationRoute
   '/settings/business-profile': typeof SettingsBusinessProfileRoute
   '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/document-list': typeof SettingsDocumentListRoute
   '/settings/exports': typeof SettingsExportsRoute
   '/settings/extraction': typeof SettingsExtractionRoute
   '/settings/lists': typeof SettingsListsRoute
@@ -291,6 +298,7 @@ export interface FileRoutesByTo {
   '/settings/automation': typeof SettingsAutomationRoute
   '/settings/business-profile': typeof SettingsBusinessProfileRoute
   '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/document-list': typeof SettingsDocumentListRoute
   '/settings/exports': typeof SettingsExportsRoute
   '/settings/extraction': typeof SettingsExtractionRoute
   '/settings/lists': typeof SettingsListsRoute
@@ -331,6 +339,7 @@ export interface FileRoutesById {
   '/settings/automation': typeof SettingsAutomationRoute
   '/settings/business-profile': typeof SettingsBusinessProfileRoute
   '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/document-list': typeof SettingsDocumentListRoute
   '/settings/exports': typeof SettingsExportsRoute
   '/settings/extraction': typeof SettingsExtractionRoute
   '/settings/lists': typeof SettingsListsRoute
@@ -372,6 +381,7 @@ export interface FileRouteTypes {
     | '/settings/automation'
     | '/settings/business-profile'
     | '/settings/connections'
+    | '/settings/document-list'
     | '/settings/exports'
     | '/settings/extraction'
     | '/settings/lists'
@@ -408,6 +418,7 @@ export interface FileRouteTypes {
     | '/settings/automation'
     | '/settings/business-profile'
     | '/settings/connections'
+    | '/settings/document-list'
     | '/settings/exports'
     | '/settings/extraction'
     | '/settings/lists'
@@ -447,6 +458,7 @@ export interface FileRouteTypes {
     | '/settings/automation'
     | '/settings/business-profile'
     | '/settings/connections'
+    | '/settings/document-list'
     | '/settings/exports'
     | '/settings/extraction'
     | '/settings/lists'
@@ -695,6 +707,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsExportsRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/document-list': {
+      id: '/settings/document-list'
+      path: '/document-list'
+      fullPath: '/settings/document-list'
+      preLoaderRoute: typeof SettingsDocumentListRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/connections': {
       id: '/settings/connections'
       path: '/connections'
@@ -759,6 +778,7 @@ interface SettingsRouteChildren {
   SettingsAutomationRoute: typeof SettingsAutomationRoute
   SettingsBusinessProfileRoute: typeof SettingsBusinessProfileRoute
   SettingsConnectionsRoute: typeof SettingsConnectionsRoute
+  SettingsDocumentListRoute: typeof SettingsDocumentListRoute
   SettingsExportsRoute: typeof SettingsExportsRoute
   SettingsExtractionRoute: typeof SettingsExtractionRoute
   SettingsListsRoute: typeof SettingsListsRoute
@@ -773,6 +793,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAutomationRoute: SettingsAutomationRoute,
   SettingsBusinessProfileRoute: SettingsBusinessProfileRoute,
   SettingsConnectionsRoute: SettingsConnectionsRoute,
+  SettingsDocumentListRoute: SettingsDocumentListRoute,
   SettingsExportsRoute: SettingsExportsRoute,
   SettingsExtractionRoute: SettingsExtractionRoute,
   SettingsListsRoute: SettingsListsRoute,

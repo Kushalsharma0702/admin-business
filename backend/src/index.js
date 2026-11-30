@@ -54,6 +54,9 @@ const { adminRouter: adminOnboarding, clientRouter: clientOnboarding } = require
 app.use("/api/admin",              adminOnboarding);
 app.use("/v3/api/v1/onboarding",   clientOnboarding);
 
+app.use("/api/admin/document-list", require("./routes/document-list"));
+app.use("/api/admin",               require("./routes/client-attachments"));
+
 const { adminRouter: adminClientTakeOn } = require("./routes/client-take-on");
 app.use("/api/admin",                 adminClientTakeOn);
 

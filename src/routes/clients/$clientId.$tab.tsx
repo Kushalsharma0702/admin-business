@@ -5,6 +5,7 @@ import { clientsApi, tasksApi, metaApi, generalDocsAdminApi, profilesAdminApi, o
 import { GeneralDocsConfig } from "@/components/app/GeneralDocsConfig";
 import { DueRuleField } from "@/components/app/DueRuleField";
 import { ChaserScheduleField } from "@/components/app/ChaserScheduleField";
+import { ClientAttachments } from "@/components/app/ClientAttachments";
 import { OnboardingDocuments } from "@/components/app/OnboardingDocuments";
 import { useTaskFilterSort } from "@/components/app/useTaskFilterSort";
 import { TaskDocRequestsConfig, toRequestDraft, type RequestDraft } from "@/components/app/TaskDocRequestsConfig";
@@ -1922,6 +1923,8 @@ function ClientTakeOnTab({ clientId }: { clientId: string }) {
           </div>
         </Card>
       ))}
+
+      <ClientAttachments clientId={clientId} />
 
       <div className="flex justify-end gap-2">
         {!editMode ? (
