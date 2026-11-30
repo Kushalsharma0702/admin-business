@@ -197,15 +197,19 @@ async function buildDocumentRequirements(task) {
     const cat = CATALOG_BY_KEY[req.key];
     const uploaded = docs.filter((d) => d.category === req.key).length;
     const unlimited = req.quantity == null;
-    // For an unlimited request "quantity" is what has been uploaded (min 1), so
-    // the totals/pending/complete maths downstream still works.
-    const quantity = unlimited ? Math.max(1, uploaded) : req.quantity;
+    const slots = buildSlots(req.quantity, docs, req.key);
+    // "quantity" is how many slots the app draws. Released app versions only offer
+    // slots 1..quantity, so an unlimited request always includes one empty slot.
+    const quantity = unlimited ? slots.length : req.quantity;
+    // "neededCount" drives the totals/pending/complete maths: one file is enough.
+    const neededCount = unlimited ? Math.max(1, uploaded) : req.quantity;
     return {
       key:      req.key,
       label:    req.label,
       group:    req.group,
       category: req.key,
       quantity,
+      neededCount,
       unlimited,
       required: req.request ? req.request.required : (cat?.required ?? false),
       // Only present for metadata.documentRequests-configured tasks — the
@@ -213,9 +217,9 @@ async function buildDocumentRequirements(task) {
       placeholder:   req.request?.placeholder ?? null,
       acceptedTypes: req.request?.acceptedTypes ?? null,
       notes:         req.request?.notes ?? null,
-      slots:    buildSlots(req.quantity, docs, req.key),
+      slots,
       uploadedCount: uploaded,
-      pendingCount:  Math.max(0, quantity - uploaded),
+      pendingCount:  Math.max(0, neededCount - uploaded),
     };
   });
 }

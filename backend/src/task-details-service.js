@@ -125,7 +125,7 @@ async function buildClientTaskDetails(task, clientId) {
 
   const { config, configSchema } = buildConfigBlock(task);
 
-  const totalDocSlots = documentBuckets.reduce((n, b) => n + b.quantity, 0);
+  const totalDocSlots = documentBuckets.reduce((n, b) => n + b.neededCount, 0);
   const uploadedDocSlots = documentBuckets.reduce((n, b) => n + b.uploadedCount, 0);
 
   const fields = {

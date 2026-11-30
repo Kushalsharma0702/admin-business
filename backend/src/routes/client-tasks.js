@@ -221,7 +221,7 @@ router.get("/:task_id/document-buckets", async (req, res) => {
   if (!task) return res.status(404).json(fail("Task not found"));
 
   const requirements = await buildDocumentRequirements(task);
-  const totalSlots = requirements.reduce((n, r) => n + r.quantity, 0);
+  const totalSlots = requirements.reduce((n, r) => n + r.neededCount, 0);
   const uploadedSlots = requirements.reduce((n, r) => n + r.uploadedCount, 0);
 
   // When the admin has narrowed the ask to specific outstanding items
