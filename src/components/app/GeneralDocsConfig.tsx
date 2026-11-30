@@ -18,18 +18,11 @@ const FILE_TYPE_OPTIONS = ["pdf", "jpg", "jpeg", "png", "xls", "xlsx", "doc", "d
 const MAX_FILES = 50;
 
 const SUGGESTED_FIELDS: Omit<GeneralDocField, "displayOrder">[] = [
-  { key: "business_bank_statements",        name: "Business Bank Statements",              placeholder: "Upload bank statements",                        required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
-  { key: "business_credit_card",            name: "Business Credit Card Statements",       placeholder: "Upload credit card statements",                 required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
-  { key: "loan_statements",                 name: "Loan Statements",                       placeholder: "Upload loan statements",                        required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
-  { key: "loc_statement",                   name: "Line of Credit Statement",              placeholder: "Upload line of credit statement",               required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
-  { key: "purchase_expense",                name: "Purchase / Expense Details",            placeholder: "Upload expense documents",                      required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
   { key: "certificate_of_incorporation",    name: "Certificate of Incorporation",          placeholder: "Upload certificate of incorporation",           required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
   { key: "certificate_of_registration",     name: "Certificate of Registration",           placeholder: "Upload certificate of registration",            required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
   { key: "shareholding_register",           name: "Shareholding Register",                 placeholder: "Upload shareholding register",                  required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
   { key: "franchise_agreement",             name: "Franchise Purchase and Sell Agreement", placeholder: "Upload franchise purchase and sell agreement",   required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
   { key: "prior_year_accounting_records",   name: "Previous Year Accounting Records",      placeholder: "Upload previous T2 returns & last year financial statements", required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
-  { key: "cancelled_cheque",                name: "Cancelled Cheque",                      placeholder: "Upload cancelled cheque",                       required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
-  { key: "sales_invoices",                  name: "Sales Invoices",                        placeholder: "Upload sales invoices",                         required: true,  maxCount: MAX_FILES, acceptedTypes: FILE_TYPE_OPTIONS, notes: "" },
 ];
 
 interface Props {
