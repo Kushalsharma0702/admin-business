@@ -63,7 +63,7 @@ function readZip(buf) {
       const want = label ?? before;
       if (p.s !== 200 || after !== want) { allOk = false; firstBad ||= `${adminStatus}: got ${after}, want ${want} (http ${p.s})`; }
     }
-    check("every admin status updates the status the client sees (16 statuses)", allOk, firstBad);
+    check("every admin status updates the status the client sees (18 statuses)", allOk, firstBad);
     check("'Send for automation' / 'Received from automation' show the client 'Work in Progress'", MAP["Send for automation"] === "Work in Progress" && MAP["Received from automation"] === "Work in Progress");
     await api("PATCH", `/api/admin/tasks/${t.id}`, A, { adminStatus: "Query sent to client" });
     check("'Query sent to client' tells the client a response is pending", (await clientSees(t.id)) === "Query response pending");
@@ -74,6 +74,10 @@ function readZip(buf) {
     check("editing without touching the status does not alter the client status", await (async () => { const b = await clientSees(t.id); await api("PATCH", `/api/admin/tasks/${t.id}`, A, { description: "d" }); return (await clientSees(t.id)) === b; })());
     const bad = await api("PATCH", `/api/admin/tasks/${t.id}`, A, { adminStatus: "Nonsense" });
     check("an invalid status is still rejected (400)", bad.s === 400, bad.s);
+
+    const hst = (await api("POST", `/api/admin/clients/${client.id}/tasks`, A, { title: "HST", taskType: "HST" })).j.data;
+    const q = await api("PATCH", `/api/admin/tasks/${hst.id}`, A, { adminStatus: "Query received" });
+    check("HST accepts 'Query received'", q.s === 200 && q.j?.data?.adminStatus === "Query received", q.s);
 
     // ── 2. "Request Data": first request with a note ─────────────────────────────
     await api("PATCH", `/api/admin/tasks/${t.id}`, A, { adminStatus: "Data not received" });

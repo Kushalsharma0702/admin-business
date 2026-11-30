@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { taskFrequency } from "@/components/app/utils";
-import { ADMIN_STATUSES, type ApiTask } from "@/lib/api";
+import { ALL_ADMIN_STATUSES, type ApiTask } from "@/lib/api";
 
 export type TaskSortKey =
   | "title" | "taskType" | "frequency" | "assignee" | "support" | "clientStatus" | "adminStatus" | "periodEnd" | "dueDate";
@@ -86,7 +86,7 @@ export function useTaskFilterSort(tasks: ApiTask[], teamNames: string[]) {
   const controls = (
     <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-border">
       <Input placeholder="Search tasks…" aria-label="Search tasks" value={f.q} onChange={set("q")} className="h-9 w-[180px]" />
-      {select("adminStatus", "All admin statuses", unique([...ADMIN_STATUSES, ...tasks.map((t) => t.adminStatus)]))}
+      {select("adminStatus", "All admin statuses", unique([...ALL_ADMIN_STATUSES, ...tasks.map((t) => t.adminStatus)]))}
       {select("taskType", "All task types", unique(tasks.map((t) => t.taskType)))}
       {select("frequency", "All frequencies", unique(tasks.map(taskFrequency)))}
       {select("assignee", "All processing team", teamNames)}

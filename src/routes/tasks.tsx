@@ -4,7 +4,7 @@ import { ListPage } from "@/components/app/ListPage";
 import { ClientAvatar } from "@/components/app/ClientAvatar";
 import { Input } from "@/components/ui/input";
 import { useState, type ReactNode } from "react";
-import { tasksApi, assignableAdminsApi, ADMIN_STATUSES, type ApiTask } from "@/lib/api";
+import { tasksApi, assignableAdminsApi, ALL_ADMIN_STATUSES, type ApiTask } from "@/lib/api";
 import { Loader2, WifiOff } from "lucide-react";
 import { fmtDate, taskFrequency } from "@/components/app/utils";
 
@@ -19,7 +19,10 @@ const ADMIN_STATUS_COLORS: Record<string, string> = {
   "Query sent to Support team": "bg-amber-100 text-amber-800",
   "Sent for Approval to client": "bg-purple-50 text-purple-700",
   "Sent for Approval to support team": "bg-purple-100 text-purple-800",
+  "Financial sent to client": "bg-purple-50 text-purple-700",
+  "Financial sent to support team": "bg-purple-100 text-purple-800",
   "Partial Query received": "bg-orange-50 text-orange-700",
+  "Query received": "bg-orange-100 text-orange-800",
   "Partial Data received": "bg-yellow-50 text-yellow-700",
   "Data not received": "bg-rose-50 text-rose-700",
   "Data Missing Closed": "bg-gray-100 text-gray-600",
@@ -115,7 +118,7 @@ function TasksPage() {
           className={`px-3 py-1.5 text-xs rounded-full font-medium border ${adminStatusFilter === "All" ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:bg-muted"}`}>
           All
         </button>
-        {ADMIN_STATUSES.map((s) => (
+        {ALL_ADMIN_STATUSES.map((s) => (
           <button key={s} onClick={() => setAdminStatusFilter(s)}
             className={`px-3 py-1.5 text-xs rounded-full font-medium border transition-colors ${adminStatusFilter === s ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:bg-muted"}`}>
             {s}

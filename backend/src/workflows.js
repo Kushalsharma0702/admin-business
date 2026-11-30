@@ -342,6 +342,8 @@ const BOOKKEEPING_ADMIN_STATUS_CLIENT_LABEL = {
   "Review":                           "Work in Progress",
   "Sent for Approval to support team":"Work in Progress",
   "Sent for Approval to client":      "Financials Ready",
+  "Financial sent to support team":   "Work in Progress",
+  "Financial sent to client":         "Financials Ready",
   "Approval received":                "Financials Ready",
   "Send for automation":              "Work in Progress",
   "Received from automation":         "Work in Progress",

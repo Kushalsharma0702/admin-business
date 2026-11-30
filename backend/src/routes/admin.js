@@ -23,6 +23,10 @@ const ADMIN_STATUSES = [
   "Query sent to client", "Partial Query received", "Review",
   "Sent for Approval to support team", "Sent for Approval to client",
   "Approval received", "Send for automation", "Received from automation", "Filed",
+  // Bookkeeping wording for the two "Sent for Approval" statuses.
+  "Financial sent to support team", "Financial sent to client",
+  // HST only.
+  "Query received",
 ];
 
 const router = express.Router();

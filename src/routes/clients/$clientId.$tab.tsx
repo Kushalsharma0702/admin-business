@@ -1,7 +1,7 @@
 import { createFileRoute, useParams, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAppStore, uid } from "@/store/useAppStore";
-import { clientsApi, tasksApi, metaApi, generalDocsAdminApi, profilesAdminApi, onboardingAdminApi, clientTakeOnAdminApi, notesAdminApi, taskDetailApi, taskDocsApi, assignableAdminsApi, ADMIN_STATUSES, type ApiTask, type AdminStatus, type TaskTypeInfo, type GeneralDocField, type GeneralDocStatus, type UserProfile, type OnboardingSection, type OnboardingField, type ConfigFieldDef, type ClientNote, type TaskComment, type TaskAttachment, type DueRule, type ChaserSchedule, type TaskDocRequest, type MissingDataRequest, type DataRequest } from "@/lib/api";
+import { clientsApi, tasksApi, metaApi, generalDocsAdminApi, profilesAdminApi, onboardingAdminApi, clientTakeOnAdminApi, notesAdminApi, taskDetailApi, taskDocsApi, assignableAdminsApi, adminStatusesFor, type ApiTask, type AdminStatus, type TaskTypeInfo, type GeneralDocField, type GeneralDocStatus, type UserProfile, type OnboardingSection, type OnboardingField, type ConfigFieldDef, type ClientNote, type TaskComment, type TaskAttachment, type DueRule, type ChaserSchedule, type TaskDocRequest, type MissingDataRequest, type DataRequest } from "@/lib/api";
 import { GeneralDocsConfig } from "@/components/app/GeneralDocsConfig";
 import { DueRuleField } from "@/components/app/DueRuleField";
 import { ChaserScheduleField } from "@/components/app/ChaserScheduleField";
@@ -396,11 +396,11 @@ function ConfigFieldInput({
   );
 }
 
-const isOfferedStatus = (s: string) => (ADMIN_STATUSES as readonly string[]).includes(s);
-// A task can sit on a status the dropdown doesn't offer (e.g. a generated task's
+const isOfferedStatus = (s: string, taskType?: string | null) => adminStatusesFor(taskType).includes(s);
+// A task can sit on a status its dropdown doesn't offer (e.g. a generated task's
 // "Request Tax return information"). List it too, or the select shows "On Hold".
-const statusOptions = (current: string): string[] =>
-  isOfferedStatus(current) ? [...ADMIN_STATUSES] : [current, ...ADMIN_STATUSES];
+const statusOptions = (current: string, taskType?: string | null): string[] =>
+  isOfferedStatus(current, taskType) ? adminStatusesFor(taskType) : [current, ...adminStatusesFor(taskType)];
 
 function Tasks({ clientId }: { clientId: string }) {
   const queryClient = useQueryClient();
@@ -718,7 +718,7 @@ function Tasks({ clientId }: { clientId: string }) {
       await tasksApi.update(editing.id, {
         title: editForm.title.trim(),
         // The server rejects a status it doesn't know, so leave an unlisted one untouched.
-        ...(isOfferedStatus(editForm.adminStatus) ? { adminStatus: editForm.adminStatus } : {}),
+        ...(isOfferedStatus(editForm.adminStatus, editing.taskType) ? { adminStatus: editForm.adminStatus } : {}),
         // null, not undefined — an omitted key would leave a cleared description in place.
         description: editForm.description.trim() || null,
         openDate: editForm.openDate || null,
@@ -1001,7 +1001,7 @@ function Tasks({ clientId }: { clientId: string }) {
                       onChange={(e) => handleStatusChange(t.id, e.target.value as AdminStatus)}
                       className="text-xs border border-border rounded px-1.5 py-1 bg-background w-[150px] disabled:opacity-50"
                     >
-                      {statusOptions(t.adminStatus).map((s) => <option key={s} value={s}>{s}</option>)}
+                      {statusOptions(t.adminStatus, t.taskType).map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
                     {updatingId === t.id && <Loader2 className="inline w-3 h-3 animate-spin ml-1 text-muted-foreground" />}
                   </td>
@@ -1118,6 +1118,8 @@ function Tasks({ clientId }: { clientId: string }) {
                   setForm((f) => ({
                     ...f,
                     taskType,
+                    // The new type may not offer the status already picked.
+                    adminStatus: isOfferedStatus(f.adminStatus, taskType) ? f.adminStatus : "Data not received",
                     title: wf && (!f.title.trim() || allowedWorkflowTypes.some((t) => t.displayName === f.title))
                       ? wf.displayName
                       : f.title,
@@ -1141,7 +1143,7 @@ function Tasks({ clientId }: { clientId: string }) {
               <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Admin Status</label>
               <select className="mt-1 w-full border border-border rounded-md h-9 px-2 text-sm bg-background"
                 value={form.adminStatus} onChange={(e) => setForm({ ...form, adminStatus: e.target.value as AdminStatus })}>
-                {ADMIN_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                {adminStatusesFor(form.taskType).map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
             <div>
@@ -1304,7 +1306,7 @@ function Tasks({ clientId }: { clientId: string }) {
                     <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Status of the task</label>
                     <select className="mt-1 w-full border border-border rounded-md h-9 px-2 text-sm bg-background"
                       value={editForm.adminStatus} onChange={(e) => setEditForm({ ...editForm, adminStatus: e.target.value as AdminStatus })}>
-                      {statusOptions(editing.adminStatus).map((s) => <option key={s} value={s}>{s}</option>)}
+                      {statusOptions(editing.adminStatus, editing.taskType).map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
                     {editing.closedAt && (
                       <p className="text-[11px] text-muted-foreground mt-1">

@@ -28,7 +28,36 @@ export const ADMIN_STATUSES = [
   "Filed",
 ] as const;
 
-export type AdminStatus = (typeof ADMIN_STATUSES)[number];
+/** Bookkeeping tasks use their own wording for these two; every other type keeps the names above. */
+const BOOKKEEPING_STATUS_NAMES = {
+  "Sent for Approval to support team": "Financial sent to support team",
+  "Sent for Approval to client": "Financial sent to client",
+} as const;
+
+/** HST tasks have one more status, listed after "Partial Query received". */
+const HST_EXTRA_STATUS = "Query received";
+const HST_TASK_TYPES = ["HST", "HST_QUARTERLY_PAYMENT"];
+
+const withHstStatus = (list: string[]) =>
+  list.flatMap((s) => (s === "Partial Query received" ? [s, HST_EXTRA_STATUS] : [s]));
+
+export type AdminStatus =
+  | (typeof ADMIN_STATUSES)[number]
+  | (typeof BOOKKEEPING_STATUS_NAMES)[keyof typeof BOOKKEEPING_STATUS_NAMES]
+  | typeof HST_EXTRA_STATUS;
+
+/** The dropdown for one task type. */
+export const adminStatusesFor = (taskType?: string | null): string[] =>
+  taskType === "BOOKKEEPING"
+    ? ADMIN_STATUSES.map((s) => (BOOKKEEPING_STATUS_NAMES as Record<string, string>)[s] ?? s)
+    : HST_TASK_TYPES.includes(taskType ?? "") ? withHstStatus([...ADMIN_STATUSES])
+    : [...ADMIN_STATUSES];
+
+/** Every status of every task type, for filters. */
+export const ALL_ADMIN_STATUSES: string[] = withHstStatus(ADMIN_STATUSES.flatMap((s) => {
+  const other = (BOOKKEEPING_STATUS_NAMES as Record<string, string>)[s];
+  return other ? [s, other] : [s];
+}));
 
 export const TASK_TYPES = [
   "CORPORATE_TAX_RETURN", "HST", "BOOKKEEPING", "PAYROLL",
