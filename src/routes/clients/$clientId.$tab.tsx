@@ -686,6 +686,16 @@ function Tasks({ clientId }: { clientId: string }) {
     setEditing(t);
   };
 
+  // A non-modal dialog does not lock page scroll; without this the page's scrollbar
+  // stays and covers the editor's right edge.
+  const editorOpen = editing !== null;
+  useEffect(() => {
+    if (!editorOpen) return;
+    const previous = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    return () => { document.documentElement.style.overflow = previous; };
+  }, [editorOpen]);
+
   // The Tasks page and Dashboard link here with the task id in the hash.
   useEffect(() => {
     const wanted = window.location.hash.slice(1);
@@ -1263,10 +1273,15 @@ function Tasks({ clientId }: { clientId: string }) {
       </Dialog>
 
       {/* ── Task detail panel: edit fields, attachments, internal comments/activity ── */}
-      <Dialog open={editing !== null} onOpenChange={(o) => { if (!o) setEditing(null); }}>
-        {/* Full-screen task editor: fills the viewport (cn/tailwind-merge lets these
-            override the dialog's default max-w-lg + rounded corners). */}
-        <DialogContent className="w-screen h-screen max-w-none max-h-none rounded-none sm:rounded-none flex flex-col p-0 gap-0">
+      {/* Not modal, so the app menu on the left stays usable while a task is open. */}
+      <Dialog open={editing !== null} modal={false} onOpenChange={(o) => { if (!o) setEditing(null); }}>
+        {/* Task editor: fills the viewport right of the 60px menu (cn/tailwind-merge lets
+            these override the dialog's default centring, max-w-lg and rounded corners).
+            z-[25] keeps it above the page and top bar but under the menu when that expands. */}
+        <DialogContent
+          onInteractOutside={(e) => e.preventDefault()}
+          className="left-[60px] top-0 translate-x-0 translate-y-0 w-[calc(100vw-60px)] h-screen max-w-none max-h-none rounded-none sm:rounded-none flex flex-col p-0 gap-0 z-[25] data-[state=open]:slide-in-from-left-0 data-[state=open]:slide-in-from-top-0 data-[state=closed]:slide-out-to-left-0 data-[state=closed]:slide-out-to-top-0"
+        >
           <DialogHeader className="px-5 pt-5 pb-3 border-b border-border shrink-0">
             <DialogTitle>{editing?.title ?? "Task"}</DialogTitle>
           </DialogHeader>
