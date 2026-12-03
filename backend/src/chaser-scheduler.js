@@ -60,7 +60,9 @@ function daysBetween(a, b) {
 }
 
 async function clientInfo(clientId) {
-  const { rows: [u] } = await db.query("SELECT name, email FROM users WHERE id=$1", [clientId]);
+  // A client with emails turned off is skipped quietly (no email, no count).
+  const { rows: [u] } = await db.query(
+    "SELECT name, email FROM users WHERE id=$1 AND emails_blocked = FALSE", [clientId]);
   return u || {};
 }
 

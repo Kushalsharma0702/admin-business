@@ -343,6 +343,8 @@ export interface ApiClient {
   occupation: string | null;
   clientSince: string | null;
   portalStatus: "active" | "pending" | "none";
+  /** No email of any kind goes to this client. */
+  emailsBlocked?: boolean;
   createdAt: string;
 }
 
@@ -450,6 +452,8 @@ export const clientsApi = {
     }),
   delete: (id: string) =>
     request<{ success: boolean }>(`/api/admin/clients/${id}`, { method: "DELETE" }),
+  setEmailsBlocked: (id: string, emailsBlocked: boolean) =>
+    request<{ success: boolean }>(`/api/admin/clients/${id}`, { method: "PATCH", body: JSON.stringify({ emailsBlocked }) }),
 };
 
 // ─── Admin — Tasks ────────────────────────────────────────────────────────────

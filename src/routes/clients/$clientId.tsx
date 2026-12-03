@@ -38,6 +38,15 @@ function ClientLayout() {
     queryFn: () => clientsApi.get(clientId),
   });
 
+  const emailsMutation = useMutation({
+    mutationFn: (blocked: boolean) => clientsApi.setEmailsBlocked(clientId, blocked),
+    onSuccess: (_r, blocked) => {
+      toast.success(blocked ? "Emails to this client are now off" : "Emails to this client are now on");
+      qc.invalidateQueries({ queryKey: ["client", clientId] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   // Same query key the Client Take-On tab uses, so toggling Bookkeeping to Yes
   // there invalidates this and the tab appears without a page reload.
   const { data: takeOn } = useQuery({
@@ -120,6 +129,21 @@ function ClientLayout() {
               <CopyableField label="Full name" value={client.name} inline />
               <CopyableField label="Email" value={client.email} inline />
               <CopyableField label="Mobile" value={client.phone} inline />
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-muted-foreground uppercase tracking-wide text-[10px] font-semibold">Emails</span>
+                <button
+                  disabled={emailsMutation.isPending}
+                  onClick={() => {
+                    const turnOff = !client.emailsBlocked;
+                    if (confirm(turnOff
+                      ? "Turn off all emails to this client? No invite, request or reminder will be sent until you turn them back on."
+                      : "Turn emails back on? Reminders and requests may start going to this client.")) emailsMutation.mutate(turnOff);
+                  }}
+                  className={`text-xs px-2 py-0.5 rounded-full font-medium disabled:opacity-50 ${client.emailsBlocked ? "bg-destructive/10 text-destructive" : "bg-emerald-50 text-emerald-700"}`}
+                >
+                  {client.emailsBlocked ? "Off — turn on" : "On — turn off"}
+                </button>
+              </div>
             </div>
           </div>
           <div className="bg-card rounded-lg border border-border p-4">

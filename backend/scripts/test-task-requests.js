@@ -240,6 +240,38 @@ function readZip(buf) {
       check(`${type}: the app is sent the requested document`, det?.fields?.documentBuckets?.[0]?.label === "Statement", JSON.stringify(det?.fields?.documentBuckets));
     }
 
+    // ── 3f. Emails switched off for a client: nothing reaches them, by any route ──
+    const { rows: [bc] } = await db.query("INSERT INTO users (email,password_hash,name,role,portal_status,must_change_password) VALUES ('zz-blocked@example.com','x','Zz Blocked','client','pending',FALSE) RETURNING id");
+    ids.push(bc.id);
+    const BC = jwt.sign({ sub: bc.id, role: "client", name: "Zz Blocked" }, env.JWT_SECRET);
+    const sentTo = (n) => EMAILS.slice(n).filter((e) => e.to === "zz-blocked@example.com").length;
+    check("the switch can be turned on", (await api("PATCH", `/api/admin/clients/${bc.id}`, A, { emailsBlocked: true })).s === 200
+      && (await api("GET", `/api/admin/clients/${bc.id}`, A)).j.data.emailsBlocked === true);
+    check("a non-boolean value is refused (400)", (await api("PATCH", `/api/admin/clients/${bc.id}`, A, { emailsBlocked: "yes" })).s === 400);
+    let e0 = EMAILS.length;
+    const inv = await api("POST", `/api/admin/clients/${bc.id}/resend-invite`, A);
+    check("resend invite is refused and sends nothing", inv.s === 409 && sentTo(e0) === 0, inv.s);
+    const bt = (await api("POST", `/api/admin/clients/${bc.id}/tasks`, A, { title: "Bookkeeping", taskType: "BOOKKEEPING", config: { bookkeepingFrequency: "Monthly" }, documentRequests: [{ name: "Bank" }] })).j.data;
+    e0 = EMAILS.length;
+    const rd = await api("POST", `/api/admin/tasks/${bt.id}/request-data`, A, { note: "n", sendEmail: true });
+    check("'Request data' sends nothing and says why", sentTo(e0) === 0 && /turned off/.test(rd.j?.data?.emailError || rd.j?.message || ""), rd.buf);
+    const md = await api("POST", `/api/admin/tasks/${bt.id}/missing-data-request`, A, { note: "n", sendEmail: true });
+    check("a missing-data request sends nothing", sentTo(e0) === 0 && /turned off/.test(md.j?.data?.emailError || ""), md.buf);
+    const { sendQueryReminderEmail, EmailBlockedError } = require("../src/config/aws");
+    let threw = null; try { await sendQueryReminderEmail({ toEmail: "ZZ-Blocked@Example.com", clientName: "x", taskTitle: "t", taskType: "HST" }); } catch (err) { threw = err; }
+    check("the send function itself refuses, whatever the letter case", threw instanceof EmailBlockedError && sentTo(e0) === 0);
+    check("a blocked task gets no reminder and no count from the hourly job", await (async () => {
+      await db.query("UPDATE tasks SET reminder_count=0, last_reminder_sent_at=NULL, admin_status='Query sent to client' WHERE id=$1", [bt.id]);
+      await require("../src/chaser-scheduler").runChaserSweep(new Date("2026-12-02T15:00:00Z"));
+      const r = (await db.query("SELECT reminder_count FROM tasks WHERE id=$1", [bt.id])).rows[0].reminder_count;
+      return r === 0 && sentTo(e0) === 0;
+    })());
+    await api("PATCH", `/api/admin/clients/${bc.id}`, A, { emailsBlocked: false });
+    e0 = EMAILS.length;
+    await api("POST", `/api/admin/tasks/${bt.id}/request-data`, A, { note: "n", sendEmail: true });
+    check("turned back on, emails go again", sentTo(e0) === 1);
+    void BC;
+
     // ── 4. General Documentation: download everything as one ZIP ─────────────────
     const up = async (field, name, body, slot = 1) => { const fd = new FormData(); fd.append("file", new Blob([Buffer.from(body)], { type: "application/pdf" }), name); fd.append("fieldKey", field); fd.append("slotIndex", String(slot)); return api("POST", "/v3/api/v1/general-docs/upload", C, null, fd); };
     check("archive with no uploads is 404 (not an empty zip)", (await api("GET", `/api/admin/clients/${client.id}/general-docs/archive`, A)).s === 404);

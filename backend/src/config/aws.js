@@ -22,6 +22,44 @@ const s3 = new S3Client({
 
 // ── SES ───────────────────────────────────────────────────────────────────────
 
+// Emails are switched off per client (users.emails_blocked). Every email goes out
+// through sendEmail, which drops those recipients; if nobody is left it sends
+// nothing and throws EmailBlockedError. It fails closed: if the check itself
+// fails, nothing is sent.
+class EmailBlockedError extends Error {
+  constructor(addresses) {
+    super("Emails are turned off for this client");
+    this.name = "EmailBlockedError";
+    this.addresses = addresses;
+  }
+}
+
+async function blockedAddresses(addresses) {
+  if (!addresses.length) return new Set();
+  const db = require("../db"); // here, not at the top: keeps this module loadable on its own
+  const { rows } = await db.query(
+    "SELECT LOWER(email) AS email FROM users WHERE emails_blocked = TRUE AND LOWER(email) = ANY($1)",
+    [addresses.map((a) => String(a).toLowerCase())]
+  );
+  return new Set(rows.map((r) => r.email));
+}
+
+async function sendEmail(cmd) {
+  const dest = cmd.input.Destination || {};
+  const all = [...(dest.ToAddresses || []), ...(dest.CcAddresses || []), ...(dest.BccAddresses || [])];
+  const blocked = await blockedAddresses(all);
+  if (blocked.size) {
+    const keep = (list) => (list || []).filter((a) => !blocked.has(String(a).toLowerCase()));
+    dest.ToAddresses = keep(dest.ToAddresses);
+    if (dest.CcAddresses) dest.CcAddresses = keep(dest.CcAddresses);
+    if (dest.BccAddresses) dest.BccAddresses = keep(dest.BccAddresses);
+    console.log(`  🚫  Email not sent to ${blocked.size} client address(es) with emails turned off`);
+    const left = dest.ToAddresses.length + (dest.CcAddresses || []).length + (dest.BccAddresses || []).length;
+    if (!left) throw new EmailBlockedError([...blocked]);
+  }
+  return ses.send(cmd);
+}
+
 // Client web portal — the client Flutter app built for web, for clients who
 // don't want (or can't use) the mobile app. Hash routing is the Flutter Web
 // default, so in-app routes live after the '#'.
@@ -95,7 +133,7 @@ async function sendInviteEmail({ toEmail, toName, inviteUrl }) {
       },
     });
 
-    const result = await ses.send(cmd);
+    const result = await sendEmail(cmd);
     console.log(`  ✅  SES delivered — MessageId: ${result.MessageId}`);
     return result;
   } catch (err) {
@@ -149,7 +187,7 @@ async function sendClientTakeOnCompletedEmail({
     },
   });
 
-  return ses.send(cmd);
+  return sendEmail(cmd);
 }
 
 async function sendOnboardingCompletedEmail({ clientName, clientEmail, submittedAt, toEmails }) {
@@ -186,7 +224,7 @@ async function sendOnboardingCompletedEmail({ clientName, clientEmail, submitted
       Body: { Html: { Data: htmlBody, Charset: "UTF-8" }, Text: { Data: textBody, Charset: "UTF-8" } },
     },
   });
-  return ses.send(cmd);
+  return sendEmail(cmd);
 }
 
 async function sendTaskChangeNotification({
@@ -232,7 +270,7 @@ async function sendTaskChangeNotification({
     },
   });
 
-  return ses.send(cmd);
+  return sendEmail(cmd);
 }
 
 // Data request / chaser email — sent to the CLIENT asking them to provide the
@@ -309,7 +347,7 @@ async function sendDataRequestEmail({
       Body: { Html: { Data: htmlBody, Charset: "UTF-8" }, Text: { Data: textBody, Charset: "UTF-8" } },
     },
   });
-  return ses.send(cmd);
+  return sendEmail(cmd);
 }
 
 // Admin flagged a General Documentation upload as needing to be re-sent
@@ -342,7 +380,7 @@ async function sendReuploadRequestEmail({ toEmail, clientName, fieldName, reason
       Body: { Html: { Data: htmlBody, Charset: "UTF-8" }, Text: { Data: textBody, Charset: "UTF-8" } },
     },
   });
-  return ses.send(cmd);
+  return sendEmail(cmd);
 }
 
 // Reminder that a query or HST return sent to the client for response/approval
@@ -378,7 +416,7 @@ async function sendQueryReminderEmail({ toEmail, clientName, taskTitle, taskType
       Body: { Html: { Data: htmlBody, Charset: "UTF-8" }, Text: { Data: textBody, Charset: "UTF-8" } },
     },
   });
-  return ses.send(cmd);
+  return sendEmail(cmd);
 }
 
 // ── S3 ────────────────────────────────────────────────────────────────────────
@@ -434,6 +472,7 @@ async function putObject({ bucket, key, body, contentType }) {
 }
 
 module.exports = {
+  EmailBlockedError,
   ses,
   s3,
   sendInviteEmail,

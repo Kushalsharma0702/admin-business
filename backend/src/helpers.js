@@ -95,6 +95,7 @@ function formatUser(row) {
     occupation:         row.occupation ?? null,
     clientSince:        row.client_since ?? null,
     portalStatus:       row.portal_status,
+    emailsBlocked:      row.emails_blocked ?? false,
     mustChangePassword: row.must_change_password ?? false,
     createdAt:          row.created_at,
     updatedAt:          row.updated_at,

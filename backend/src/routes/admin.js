@@ -162,7 +162,7 @@ router.get("/clients", async (req, res) => {
 
 router.get("/clients/:clientId", async (req, res) => {
   const { rows } = await db.query(
-    `SELECT id,email,name,phone,ssn,dob,occupation,client_since,portal_status,must_change_password,created_at
+    `SELECT id,email,name,phone,ssn,dob,occupation,client_since,portal_status,must_change_password,emails_blocked,created_at
      FROM users WHERE (id::text=$1 OR slug=$1) AND role='client'`,
     [req.params.clientId]
   );
@@ -179,6 +179,7 @@ router.get("/clients/:clientId", async (req, res) => {
     clientSince:        r.client_since,
     portalStatus:       r.portal_status,
     mustChangePassword: r.must_change_password,
+    emailsBlocked:      r.emails_blocked,
     createdAt:          r.created_at,
   }, "Client fetched"));
 });
@@ -253,6 +254,8 @@ router.post("/clients/:clientId/resend-invite", async (req, res) => {
   );
   if (!rows[0]) return res.status(404).json(fail("Client not found"));
   const user = rows[0];
+  // Checked before a new link is made, so the old one is not expired for nothing.
+  if (user.emails_blocked) return res.status(409).json(fail("Emails are turned off for this client. Turn them on in Client Info first."));
 
   // Expire all existing unused tokens
   await db.query(
@@ -282,7 +285,8 @@ router.patch("/clients/:clientId", async (req, res) => {
   const userId = rows[0].id;
 
   const b = req.body;
-  const fieldMap = { name:"name", phone:"phone", occupation:"occupation", ssn:"ssn", dob:"dob", portalStatus:"portal_status" };
+  const fieldMap = { name:"name", phone:"phone", occupation:"occupation", ssn:"ssn", dob:"dob", portalStatus:"portal_status", emailsBlocked:"emails_blocked" };
+  if ("emailsBlocked" in b && typeof b.emailsBlocked !== "boolean") return res.status(400).json(fail("emailsBlocked must be true or false"));
   const sets = ["updated_at=NOW()"]; const vals = [];
   let i = 1;
   for (const [camel, snake] of Object.entries(fieldMap)) {
