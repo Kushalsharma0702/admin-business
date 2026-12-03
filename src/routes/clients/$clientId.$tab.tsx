@@ -1106,9 +1106,10 @@ function Tasks({ clientId }: { clientId: string }) {
 
       {/* ── Create task dialog ── */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Assign task to client</DialogTitle></DialogHeader>
-          <div className="space-y-3 py-1">
+        {/* Capped at the screen height: the form scrolls, title and buttons stay put. */}
+        <DialogContent className="max-w-md max-h-[90vh] flex flex-col gap-0 p-0">
+          <DialogHeader className="px-6 pt-6 pb-3 shrink-0"><DialogTitle>Assign task to client</DialogTitle></DialogHeader>
+          <div className="space-y-3 py-1 px-6 flex-1 min-h-0 overflow-y-auto">
             <div>
               <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Task title *</label>
               <Input placeholder="e.g. Upload T4 slips" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="mt-1" />
@@ -1265,7 +1266,7 @@ function Tasks({ clientId }: { clientId: string }) {
               </div>
             )}
           </div>
-          <DialogFooter>
+          <DialogFooter className="px-6 py-4 border-t border-border shrink-0">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button onClick={handleCreate}>Assign task</Button>
           </DialogFooter>
