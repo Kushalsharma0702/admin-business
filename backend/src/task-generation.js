@@ -73,6 +73,9 @@ async function generateTasksForClient(clientId, config, assignedById) {
     if (p.taskType === "BOOKKEEPING" && Array.isArray(config?.documentRequests) && config.documentRequests.length) {
       metadata.documentRequests = config.documentRequests;
     }
+    if (p.taskType === "HST" && Array.isArray(config?.hstDocumentRequests) && config.hstDocumentRequests.length) {
+      metadata.documentRequests = config.hstDocumentRequests;
+    }
     const { rows: [task] } = await db.query(
       `INSERT INTO tasks
          (client_id, assigned_by, title, task_type, admin_status, metadata, config, tax_year, due_date, open_date, period_end)

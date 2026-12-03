@@ -64,6 +64,10 @@ function hstConfigFromAnswers(answers) {
   const config = { salesTaxFrequency: freq === "Yearly" ? "annual" : freq.toLowerCase() };
   if (freq === "Yearly" && answers.hst_year_end) config.salesTaxYearEnd = answers.hst_year_end;
   if (freq === "Quarterly" && answers.hst_quarter_option) config.hstQuarterOption = answers.hst_quarter_option;
+  // Its own key: this config is merged with the bookkeeping one, which uses documentRequests.
+  if (Array.isArray(answers.hst_document_requests) && answers.hst_document_requests.length) {
+    config.hstDocumentRequests = answers.hst_document_requests;
+  }
   return config;
 }
 
@@ -271,6 +275,11 @@ const CLIENT_TAKE_ON_SCHEMA = {
         {
           key: "hst_year_end", label: "Sales Tax Year End", type: "date",
           dependsOn: { field: "hst_period", value: "Yearly" },
+        },
+        // Same as Bookkeeping: copied onto each new HST filing task when it is created.
+        {
+          key: "hst_document_requests", label: "Documents requested", type: "documentRequests",
+          placeholder: "What every new HST task should ask the client to upload.",
         },
       ],
     },
